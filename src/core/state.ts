@@ -1,5 +1,6 @@
-import { address, alex, folders, initialMail, usernamePattern, type MailState, type Account } from '../mail/model'
+import { address, alex, folders, initialMail, legacyDomain, migrateMailAddresses, usernamePattern, type MailState, type Account } from '../mail/model'
 import { events, initialStory, type StoryState } from './story'
+import { initialHome, isRoom, type HomeState } from '../world/home'
 
 export type SceneId = 'room' | 'desktop'
 export type Wallpaper = 'lake' | 'forest' | 'slate'
@@ -17,18 +18,19 @@ export interface Note {
 }
 
 export interface GameState {
-  version: 2
+  version: 3
   scene: SceneId
   settings: { wallpaper: Wallpaper; appearance: Appearance; sound: boolean }
   files: Record<string, VirtualFile[]>
   notes: Note[]
   mail: MailState
   story: StoryState
+  home: HomeState
 }
 
 export function initialState(): GameState {
   return {
-    version: 2,
+    version: 3,
     scene: 'room',
     settings: { wallpaper: 'lake', appearance: 'light', sound: false },
     files: {
@@ -41,6 +43,7 @@ export function initialState(): GameState {
     notes: [],
     mail: initialMail(),
     story: initialStory(),
+    home: initialHome(),
   }
 }
 
@@ -57,7 +60,7 @@ function validNote(value: unknown): value is Note {
 }
 
 export function parseSave(value: unknown): GameState {
-  if (!record(value) || (value.version !== 1 && value.version !== 2)) throw new Error('Unsupported save version.')
+  if (!record(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3)) throw new Error('Unsupported save version.')
   const { scene, settings, files, notes } = value
   if ((scene !== 'room' && scene !== 'desktop') ||
       !record(settings) ||
@@ -70,12 +73,13 @@ export function parseSave(value: unknown): GameState {
     throw new Error('This file is not a valid Engliven save.')
   }
   return {
-    version: 2, scene,
+    version: 3, scene,
     settings: { wallpaper: settings.wallpaper, appearance: settings.appearance, sound: settings.sound },
     files: files as GameState["files"],
     notes,
-    mail: value.version === 1 ? initialMail() : parseMail(value.mail),
+    mail: value.version === 1 ? initialMail() : parseMail(value.mail, value.version === 2),
     story: value.version === 1 ? initialStory() : parseStory(value.story),
+    home: value.version === 3 ? parseHome(value.home) : initialHome(),
   }
 }
 
@@ -84,7 +88,7 @@ function validDate(value: unknown) {
   return typeof value === 'string' && Number.isFinite(Date.parse(value))
 }
 
-function parseMail(value: unknown): MailState {
+function parseMail(value: unknown, migrate: boolean): MailState {
   const invalid = () => new Error('This save contains invalid Mail data.')
   if (!record(value) || typeof value.onboardingSeen !== 'boolean' ||
       typeof value.signedIn !== 'boolean' || !Array.isArray(value.messages)) throw invalid()
@@ -104,10 +108,13 @@ function parseMail(value: unknown): MailState {
   }
 
   const ownAddress = account ? address(account.username) : null
+  const allowedFrom = [alex, ownAddress]
+  if (migrate && account) allowedFrom.push('alex@' + legacyDomain, account.username + '@' + legacyDomain)
+  const update = (text: string) => migrate ? migrateMailAddresses(text) : text
   const ids = new Set<string>()
   for (const message of value.messages) {
     if (!record(message) || typeof message.id !== 'string' || !message.id || ids.has(message.id) ||
-        typeof message.from !== 'string' || ![alex, ownAddress].includes(message.from) ||
+        typeof message.from !== 'string' || !allowedFrom.includes(message.from) ||
         typeof message.to !== 'string' || typeof message.subject !== 'string' || typeof message.body !== 'string' ||
         !validDate(message.date) || typeof message.read !== 'boolean' ||
         !folders.some(folder => folder === message.folder) ||
@@ -121,8 +128,8 @@ function parseMail(value: unknown): MailState {
     account,
     signedIn: value.signedIn, onboardingSeen: value.onboardingSeen,
     messages: value.messages.map(message => ({
-      id: message.id, from: message.from, to: message.to, subject: message.subject,
-      body: message.body, date: message.date, read: message.read, folder: message.folder,
+      id: message.id, from: update(message.from), to: update(message.to), subject: update(message.subject),
+      body: update(message.body), date: message.date, read: message.read, folder: message.folder,
       ...(message.originalFolder ? { originalFolder: message.originalFolder } : {}),
       ...(message.replyTo ? { replyTo: message.replyTo } : {}),
     })),
@@ -138,5 +145,25 @@ function parseStory(value: unknown): StoryState {
   return {
     chapter: value.chapter,
     events: value.events.map(({ type, date, messageId }) => ({ type, date, ...(messageId ? { messageId } : {}) })),
+  }
+}
+
+
+function parseHome(value: unknown): HomeState {
+  const invalid = () => new Error('This save contains invalid home data.')
+  if (!record(value) || !isRoom(value.room) || !Array.isArray(value.visited) ||
+      !value.visited.every(isRoom) || !record(value.view) || !record(value.objects)) throw invalid()
+  const view: HomeState['view'] = {}
+  const validLook = (coordinate: unknown): coordinate is number =>
+    typeof coordinate === 'number' && Number.isFinite(coordinate) && Math.abs(coordinate) <= 1
+  for (const [room, point] of Object.entries(value.view)) {
+    if (!isRoom(room) || !record(point) || !validLook(point.x) || !validLook(point.y)) throw invalid()
+    view[room] = { x: point.x, y: point.y }
+  }
+  const entries = Object.entries(value.objects)
+  if (entries.some(([key, active]) => !/^[a-z]+:[a-z][a-z-]*$/.test(key) || typeof active !== 'boolean')) throw invalid()
+  return {
+    room: value.room, view, visited: [...new Set([...value.visited, value.room])],
+    objects: Object.fromEntries(entries) as HomeState['objects'],
   }
 }

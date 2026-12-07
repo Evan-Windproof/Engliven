@@ -48,10 +48,10 @@ export function renderMail(host: HTMLElement, context: AppContext) {
     form.append(element('h2', '', mode))
     if (signingUp) form.append(display.wrapper)
     form.append(username.wrapper)
-    if (signingUp) form.append(element('p', 'mail-help', 'Your address will end in @' + domain + '.'))
+    if (signingUp) form.append(element('p', 'mail-help', 'Your in-game address ends in @' + domain + '.'))
     form.append(password.wrapper)
     if (signingUp) form.append(confirmation.wrapper)
-    form.append(element('p', 'mail-help', 'Use a fictional password for this game.'), actions, error)
+    form.append(element('p', 'mail-help', 'Virtual Mail stays inside the game. Use a fictional password.'), actions, error)
     form.addEventListener('submit', async event => {
       event.preventDefault()
       submit.disabled = true

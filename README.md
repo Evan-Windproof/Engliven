@@ -4,19 +4,21 @@
 
 Engliven is an open-source, first-person English-language life simulator for the web. You use English to do ordinary things, such as exploring a room, using a computer, reading files, and writing notes. The game runs locally, without accounts, ads, or telemetry.
 
-## Phase 2 — A New Beginning
+## Phase 3 — Your Home
 
-Enter the study and use the computer. The desktop offers to set up Mail the first time you use it. You can choose **Later** and open Mail from the desktop whenever you like.
+Explore the study, bedroom, living room, kitchen, bathroom, and entrance from first-person viewpoints. Follow the doors or return arrows through the hallway. Move the pointer or use the arrow keys to look around, then select a household object to inspect or operate it. The house remembers which rooms you have visited, where you were looking, and whether objects were open or devices were on.
 
-Create a fictional account to receive Alex's welcome email. Mail supports Inbox, Sent, Drafts, and Trash, with composing, replies, forwarding, draft editing, deletion, restoration, and read status. You can write to Alex at `alex@engliven.example` or send a message to your own in-game address. The current chapter delivers the welcome email once. Alex can receive your reply, and the game records it without requiring specific wording.
+Use the study computer to open the desktop, Mail, Files, Notes, or Settings. A first-use prompt offers to set up a fictional account. Alex's welcome email arrives once. You can reply to `alex@mail.com` or send a message to your own in-game address. Mail includes Inbox, Sent, Drafts, and Trash with local compose, reply, forward, drafts, deletion, restoration, and read status.
 
-Files, Notes, and Settings remain available. The study is a first-person concept scene with pointer-controlled looking. The town, NPC visits, and the other launcher applications are planned for later phases.
+### Virtual Mail and saves
 
-### Virtual account and save data
+Engliven uses `@mail.com` as an in-game address suffix. Engliven is independent of the real mail.com service and never connects to its servers. Use a fictional display name and password. One Mail account belongs to each save. Password verification uses Web Crypto with a random salt and PBKDF2-SHA-256. JSON exports contain the local verifier, restorable session, and message text.
 
-Mail is entirely inside the game. Use a fictional display name and password. One virtual Mail account belongs to each save. Its local password verifier uses Web Crypto with a random salt and PBKDF2-SHA-256. The saved session and verifier are included in JSON exports, so keep those files private. The virtual account does not secure the game save against someone with access to the device or export.
+Phase 3 writes version 3 saves and reads version 1 and 2 IndexedDB records and JSON exports. The game adds fresh house state to older saves and migrates old `@engliven.example` mailbox addresses and references. Existing credentials, messages, notes, files, settings, and story history carry forward.
 
-Phase 2 reads Phase 1 IndexedDB records and JSON exports. Existing scenes, settings, files, and notes are preserved. The game writes version 2 snapshots that include the virtual account, session, mailbox, onboarding, and story events. Phase 1 cannot load version 2 exports.
+### Current scope
+
+Rooms use fixed, illustrated viewpoints with limited parallax and layered visual state changes. The front door can be opened from inside. Outdoor exploration, immersive locomotion, cooking, inventory, and additional chapters are planned for later phases.
 
 ## Develop and build
 
@@ -51,4 +53,4 @@ See [Architecture](docs/architecture.md) for module boundaries, save format, and
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE). The room and lake artwork were generated for Engliven. The game icons were drawn for this project. The interface uses system fonts and ships no externally hosted assets.
+GPL-3.0. See [LICENSE](LICENSE). The house scenes and lake wallpaper were generated for Engliven. The game icons were drawn for this project. The interface uses system fonts and ships no externally hosted assets.

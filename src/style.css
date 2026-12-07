@@ -22,7 +22,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 [hidden] { display: none !important; }
 
 .boot, .room { height: 100%; overflow: hidden; position: relative; color: #f8eedb; background: #292d24; }
-.boot::before, .room::before {
+.boot::before {
   content: ''; position: absolute; inset: -18px;
   background: linear-gradient(#171a1660, #171a1640 60%, #171a1690), url('./assets/room.webp') center / cover;
   transform: translate(var(--look-x, 0px), var(--look-y, 0px));
@@ -32,15 +32,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .boot-content { position: relative; text-align: center; padding: 24px; }
 .boot h1 { font: 400 clamp(4rem, 11vw, 9rem)/.9 Georgia, serif; letter-spacing: -.07em; margin: 0; }
 .boot p { font: 400 clamp(1.15rem, 2.5vw, 1.65rem) Georgia, serif; margin: 24px 0 34px; }
-.boot-button, .room-computer {
+.boot-button {
   background: #e6d6ae; color: #262921; border: 1px solid #f4e6ca;
   border-radius: 3px; padding: 12px 24px; font-weight: 650;
 }
-.boot-button:hover, .room-computer:hover { background: #fff1ce; }
+.boot-button:hover { background: #fff1ce; }
 .room-header { position: absolute; inset: 0 0 auto; padding: 24px clamp(20px, 4vw, 50px); display: flex; justify-content: space-between; align-items: center; background: #171a1640; }
 .room-brand { font: 1.65rem Georgia, serif; }
 .room-location, .room-footer { font: .76rem ui-monospace, monospace; letter-spacing: .07em; }
-.room-computer { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); white-space: nowrap; box-shadow: 0 3px 15px #16180e8c; }
 .room-footer { position: absolute; bottom: 26px; width: 100%; text-align: center; }
 
 .desktop {
@@ -188,3 +187,90 @@ h2 { margin: 0 0 12px; font-size: 1.04rem; }
 .mail-row.unread { border-left: 3px solid #6c9677; }
 .mail-row.unread strong { font-weight: 700; }
 .mail-row:hover { background: var(--accent); }
+
+.room { display: grid; place-items: center; background: #191b15; }
+.room-header { z-index: 2; pointer-events: none; }
+.home-stage {
+  position: relative; width: min(100%, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9;
+  overflow: hidden; background: #242219;
+}
+.home-picture {
+  position: absolute; inset: 0; background: var(--room-art) center / 100% 100%;
+  transform: translate(var(--look-x, 0%), var(--look-y, 0%)) scale(1.035);
+}
+.home-effects, .home-hotspots { position: absolute; inset: 0; }
+.home-effects { pointer-events: none; }
+.home-effect { position: absolute; display: none; }
+.home-effect[data-active='true'] { display: block; }
+.effect-screen {
+  background: repeating-linear-gradient(#9ebabe86 0 1px, #4b656eb5 2px 4px), #516c72;
+  box-shadow: 0 0 1vw #93b6b988; border-radius: 6%;
+}
+.effect-water {
+  background: linear-gradient(90deg, transparent 44%, #cbe8f6bb 47%, #f1fbffc9 51%, transparent 57%);
+  filter: drop-shadow(0 0 2px #a8e0fa88);
+}
+.effect-shelves, .effect-door {
+  perspective: 280px; border: 1px solid #2f251c; background: #332b22;
+  box-shadow: inset 0 0 1vw #17120e;
+}
+.effect-shelves {
+  background: repeating-linear-gradient(to bottom, #382d24 0 28%, #6e563c 29% 33%, #221d18 34% 36%);
+}
+.effect-door { background: linear-gradient(100deg, #403a28, #72684a 60%, #9d967184); }
+.object-face {
+  display: block; position: absolute; inset: 0; transform: rotateY(-68deg);
+  transform-origin: left; background-image: var(--room-art);
+  box-shadow: .25vw .1vw .6vw #0e100ccc;
+}
+.hotspot {
+  position: absolute; padding: 0; color: #fff6de; background: transparent;
+  border: 1px solid transparent; border-radius: 3px;
+}
+.hotspot:hover, .hotspot:focus-visible { border-color: #f4dfab9c; background: #e8d6a313; z-index: 1; }
+.hotspot-label {
+  display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 4px 8px; background: #211e16ed; border: 1px solid #e0c99580; border-radius: 3px;
+  white-space: nowrap; font: 600 .77rem system-ui, sans-serif; pointer-events: none;
+}
+.hotspot:hover .hotspot-label, .hotspot:focus-visible .hotspot-label,
+.passage .hotspot-label, .computer-hotspot .hotspot-label { display: block; }
+.passage .hotspot-label, .computer-hotspot .hotspot-label { background: #211e16bf; }
+.computer-hotspot .hotspot-label { color: #2c2418; background: #e6d6ae; }
+.home-inspect {
+  position: absolute; z-index: 3; bottom: max(52px, 9vh); width: min(390px, calc(100% - 30px));
+  padding: 13px 15px; border: 1px solid #bda97b; border-radius: 3px;
+  background: #211e16ef; box-shadow: 0 8px 28px #0008;
+}
+.home-feedback { margin: 0 0 9px; }
+.home-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-action { padding: 5px 9px; background: #e6d6ae; border: 1px solid #f4e6ca; border-radius: 2px; color: #262921; }
+.room-footer { pointer-events: none; color: #f8eedb; text-shadow: 0 1px 4px #000; }
+@media (max-width: 540px) {
+  .room-header { padding-inline: 14px; }
+  .hotspot-label { font-size: .68rem; padding-inline: 3px; }
+}
+.effect-light[data-active='false'], .effect-curtains[data-active='false'] { display: block; }
+.effect-light[data-active='true'], .effect-curtains[data-active='true'] { display: none; }
+.effect-light[data-active='false'] {
+  border-radius: 25%; background: #251d16a6; mix-blend-mode: multiply; box-shadow: 0 0 1.4vw .9vw #1b151980;
+}
+.effect-curtains {
+  background: repeating-linear-gradient(90deg, #514131 0%, #82705c 4%, #564434 8%);
+  box-shadow: inset 0 0 1vw #30251e;
+}
+.home-prop { position: absolute; display: grid; place-items: center; }
+.prop-mouse::after {
+  content: ''; width: 78%; height: 56%; border-radius: 47% 47% 35% 35%;
+  background: linear-gradient(90deg, #ad9875 0 45%, #5a4c39 49% 51%, #bea98b 55%);
+  transform: rotate(-13deg); box-shadow: 0 .35vw .45vw #1c180f;
+}
+.prop-spoon::before, .prop-fork::before, .prop-knife::before {
+  content: ''; width: 85%; height: 15%; border-radius: 50%; background: #a99b84; transform: rotate(-36deg);
+}
+.prop-spoon::after, .prop-fork::after, .prop-knife::after {
+  content: ''; width: 24%; height: 24%; position: absolute; top: 15%; right: 9%;
+  border-radius: 45%; background: #bfb59f; transform: rotate(-36deg);
+}
+.prop-fork::after { background: repeating-linear-gradient(0deg, #bfb59f 0 2px, transparent 2px 3px); }
+.prop-knife::after { width: 40%; border-radius: 0 50% 15% 0; }

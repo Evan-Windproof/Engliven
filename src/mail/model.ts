@@ -1,4 +1,9 @@
-export const domain = 'engliven.example'
+export const domain = 'mail.com'
+export const legacyDomain = 'engliven.example'
+
+export function migrateMailAddresses(text: string) {
+  return text.replace(/([a-z0-9_]+)@engliven\.example(?![a-z0-9_-]|\.[a-z0-9])/gi, '$1@' + domain)
+}
 export const alex = 'alex@' + domain
 export const usernamePattern = /^[a-z][a-z0-9_]{2,23}$/
 export const folders = ['Inbox', 'Sent', 'Drafts', 'Trash'] as const
@@ -63,6 +68,6 @@ export async function createAccount(mail: MailState, name: string, input: string
 export async function verifyAccount(account: Account | null, input: string, password: string) {
   const username = input.trim().toLowerCase()
   return Boolean(account && password.length >= 6 && password.length <= 128 &&
-    (username === account.username || username === address(account.username)) &&
+    (username === account.username || username === address(account.username) || username === account.username + '@' + legacyDomain) &&
     (await derive(password, account.salt)) === account.verifier)
 }

@@ -9,7 +9,10 @@ src/
     scene.ts        Renderer registration and scene lifecycle
     events.ts       Web Audio cues
     story.ts        Typed story events and chapter triggers
-  world/room.ts     First-person concept scene
+  world/
+    home.ts         House state and shared object action types
+    rooms.ts        Room artwork, passage graph and hotspot definitions
+    room.ts         First-person view, input, object state and visual overlays
   desktop/
     desktop.ts      Wallpaper, launcher, taskbar, tray, and application launching
     windows.ts      Window lifecycle, geometry, stacking, and taskbar integration
@@ -29,9 +32,15 @@ The game core owns navigation and the shared game state. The room renderer repor
 
 Applications receive a state and persistence context through the application registry. The window manager owns window controls and receives a renderer for the window body. Windows are transient and recreate from application state when reopened.
 
+## House views and interaction
+
+The house renderer owns the indoor camera and the room-to-room transition. The hallway connects the study, bedroom, bathroom, kitchen, and entrance. The living room opens off the kitchen. Passage hotspots display a door or return arrow within the view; the front door has an open state and no destination yet.
+
+Room definitions pair bundled WebP backgrounds with hotspot rectangles in percentages of a 16:9 frame. The pointer and arrow keys shift the same frame for the art, hotspots, and overlays. Inspection presents one contextual caption. A shared action handler updates open or powered state and its corresponding door, shelf, curtain, light, screen, or water overlay. Initial state can be defined per object because some appliances are already pictured on. Room and object IDs stay stable in saves. Navigating preserves each room's viewing direction. The computer callback still switches through the game-level scene manager, so exiting it uses the same study view.
+
 ## Save format
 
-Version 2 extends the game record with local Mail state and a chapter event history. Both IndexedDB loads and JSON imports use the same parser. The parser validates the original scene, settings, files, and notes before migrating version 1 with an empty mailbox and fresh chapter state. Version 2 data is validated before it replaces the existing record. The IndexedDB database version and store are unchanged.
+Version 3 adds the current room, per-room viewing angles, visited rooms, and room-scoped object states. IndexedDB and JSON share a parser. Version 1 gains fresh house, mailbox, and chapter state. Version 2 gains fresh house state and migrates `@engliven.example` addresses in message headers, drafts, quoted text, and subjects. Contacts and the player's address are derived from the new suffix. Account usernames, salts, password verifiers, message IDs, reply links, folder state, and story events are preserved. Signing in accepts the previous full virtual address as a compatibility alias. Phase 3 validates new house state before admitting a version 3 save. The IndexedDB database version and store stay the same.
 
 The game core serializes complete snapshots into single IndexedDB transactions. A Mail action saves its account, message, and story changes together. Loading an invalid record disables autosave for that session to protect the stored record. Importing a valid file can replace it. Each deployment directory and origin has its own save slot.
 

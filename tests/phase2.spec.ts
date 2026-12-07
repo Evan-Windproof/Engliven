@@ -41,7 +41,7 @@ test('offline onboarding, account verification, Mail operations, and story persi
   await expect(shortcut(page, 'Mail, 1 unread')).toBeVisible()
   await mail(page).getByRole('button', { name: 'Mark as read' }).click()
   await mail(page).getByRole('button', { name: 'Reply' }).click()
-  await expect(mail(page).getByLabel('To')).toHaveValue('alex@engliven.example')
+  await expect(mail(page).getByLabel('To')).toHaveValue('alex@mail.com')
   await mail(page).getByLabel('Message').fill('Thanks, Alex. See you soon!')
   await mail(page).getByRole('button', { name: 'Save draft' }).click()
   await expect(notice(page)).toHaveText('Draft saved.')
@@ -55,11 +55,11 @@ test('offline onboarding, account verification, Mail operations, and story persi
   await mail(page).getByRole('button', { name: welcome, exact: true }).click()
   await mail(page).getByRole('button', { name: 'Forward' }).click()
   await expect(mail(page).getByLabel('Message')).toHaveValue(/Forwarded message/)
-  await mail(page).getByLabel('To').fill('missing@engliven.example')
+  await mail(page).getByLabel('To').fill('missing@mail.com')
   await mail(page).getByRole('button', { name: 'Send', exact: true }).click()
   await expect(notice(page)).toHaveText('Delivery failed.')
   await expect(mail(page).getByRole('alert')).toHaveText('That virtual address could not be found.')
-  await mail(page).getByLabel('To').fill('sam@engliven.example')
+  await mail(page).getByLabel('To').fill('sam@mail.com')
   await mail(page).getByRole('button', { name: 'Send', exact: true }).click()
   await expect(notice(page)).toHaveText('Email sent. New email in Inbox.')
   await folder(page, 'Inbox').click()
@@ -72,7 +72,7 @@ test('offline onboarding, account verification, Mail operations, and story persi
   await expect(mail(page).getByRole('button', { name: 'Fwd: ' + welcome, exact: true })).toBeVisible()
 
   await mail(page).getByRole('button', { name: 'Compose' }).click()
-  await mail(page).getByLabel('To').fill('alex@engliven.example')
+  await mail(page).getByLabel('To').fill('alex@mail.com')
   await mail(page).getByLabel('Subject').fill('A quick hello')
   await mail(page).getByLabel('Message').fill('Hello again!')
   await mail(page).getByRole('button', { name: 'Send', exact: true }).click()
@@ -86,7 +86,7 @@ test('offline onboarding, account verification, Mail operations, and story persi
   await mail(page).getByRole('button', { name: 'Create account' }).click()
   await expect(mail(page).getByRole('alert')).toHaveText('That username is already taken.')
   await mail(page).getByRole('button', { name: 'Sign in' }).click()
-  await mail(page).getByLabel('Username or virtual email').fill('sam@engliven.example')
+  await mail(page).getByLabel('Username or virtual email').fill('sam@mail.com')
   await mail(page).getByLabel('Password', { exact: true }).fill('wrong-pass')
   await mail(page).getByRole('button', { name: 'Sign in' }).click()
   await expect(mail(page).getByRole('alert')).toHaveText('The username or password is incorrect.')
@@ -103,7 +103,7 @@ test('offline onboarding, account verification, Mail operations, and story persi
   await expect(mail(page).getByRole('button', { name: welcome, exact: true })).toHaveCount(1)
 
   const saved = await exportSave(page)
-  expect(saved.version).toBe(2)
+  expect(saved.version).toBe(3)
   expect(saved.mail).toMatchObject({ signedIn: true, onboardingSeen: true, account: { username: 'sam' } })
   expect(JSON.stringify(saved)).not.toContain('game-pass')
   const events = saved.story.events.map((event: { type: string }) => event.type)
@@ -115,7 +115,7 @@ test('offline onboarding, account verification, Mail operations, and story persi
     event.type === 'email-received' && event.messageId === 'alex-welcome')).toHaveLength(1)
 
   await page.locator('.settings-content input[type=file]').setInputFiles({
-    name: 'engliven-v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
+    name: 'engliven-v3.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
   })
   await expect(notice(page)).toHaveText('Game save imported.')
   await shortcut(page, 'Mail').click()
@@ -154,12 +154,12 @@ test('migrate Phase 1 IndexedDB and JSON saves while preserving player data', as
   await page.getByRole('button', { name: /Old file.txt/ }).click()
   await expect(page.getByText('Before the move')).toBeVisible()
   const migrated = await exportSave(page)
-  expect(migrated).toMatchObject({ ...legacy, version: 2, mail: { account: null, messages: [], onboardingSeen: true } })
+  expect(migrated).toMatchObject({ ...legacy, version: 3, mail: { account: null, messages: [], onboardingSeen: true } })
 
   await page.locator('.settings-content input[type=file]').setInputFiles({
     name: 'engliven-v1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)),
   })
   await expect(notice(page)).toHaveText('Game save imported.')
   await expect(page.getByRole('button', { name: 'Set up Mail' })).toBeVisible()
-  expect(await exportSave(page)).toMatchObject({ ...legacy, version: 2 })
+  expect(await exportSave(page)).toMatchObject({ ...legacy, version: 3 })
 })

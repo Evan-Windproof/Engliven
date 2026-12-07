@@ -77,7 +77,7 @@ async function start() {
   }
 
   const scenes = new SceneManager(host, {
-    room: target => renderRoom(target, () => enter('desktop')),
+    room: target => renderRoom(target, { home: state.home, save, useComputer: () => enter('desktop') }),
     desktop: target => renderDesktop(target, {
       state, story, save, notify, exportSave: () => saves.export(state), importSave,
     }, () => enter('room'), () => {
