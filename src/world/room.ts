@@ -5,6 +5,7 @@ import { rooms } from './rooms'
 interface RoomContext {
   home: HomeState
   save: () => Promise<boolean>
+  scheduleSave: () => void
   useComputer: () => void
 }
 
@@ -12,7 +13,7 @@ function place(node: HTMLElement, [x, y, width, height]: Bounds) {
   Object.assign(node.style, { left: x + '%', top: y + '%', width: width + '%', height: height + '%' })
 }
 
-export function renderRoom(host: HTMLElement, { home, save, useComputer }: RoomContext) {
+export function renderRoom(host: HTMLElement, { home, save, scheduleSave, useComputer }: RoomContext) {
   const room = element('section', 'room')
   const header = element('header', 'room-header')
   const location = element('span', 'room-location')
@@ -31,13 +32,11 @@ export function renderRoom(host: HTMLElement, { home, save, useComputer }: RoomC
   room.tabIndex = -1
   host.append(room)
 
-  let lookTimer = 0
   let selected: HTMLButtonElement | undefined
   function look(x: number, y: number) {
     home.view[home.room] = { x, y }
     syncLook()
-    clearTimeout(lookTimer)
-    lookTimer = window.setTimeout(() => void save(), 240)
+    scheduleSave()
   }
 
   function syncLook() {
@@ -53,7 +52,6 @@ export function renderRoom(host: HTMLElement, { home, save, useComputer }: RoomC
 
   function travel(destination: RoomId) {
     if (!home.visited.includes(destination)) home.visited.push(destination)
-    clearTimeout(lookTimer)
     home.room = destination
     drawRoom()
     room.focus({ preventScroll: true })
@@ -158,5 +156,4 @@ export function renderRoom(host: HTMLElement, { home, save, useComputer }: RoomC
   })
 
   drawRoom()
-  return () => clearTimeout(lookTimer)
 }

@@ -1,7 +1,7 @@
 import './style.css'
 import { DesktopAudio } from './core/events'
 import { StoryEngine } from './core/story'
-import { SaveSystem } from './core/save'
+import { SaveConflictError, SaveSystem } from './core/save'
 import { SceneManager } from './core/scene'
 import { initialState, type GameState, type SceneId } from './core/state'
 import { renderDesktop } from './desktop/desktop'
@@ -18,6 +18,9 @@ async function start() {
   let story: StoryEngine
   let timer = 0
   let canAutosave = true
+  let saveTimer = 0
+  let saveFailed = false
+  let importing = false
 
   function notify(message: string) {
     clearTimeout(timer)
@@ -29,28 +32,44 @@ async function start() {
   function persist(snapshot: GameState) {
     const copy = structuredClone(snapshot)
     const next = writes.then(() => saves.write(copy))
-    writes = next.catch(() => {})
+    writes = next.then(
+      () => { saveFailed = false },
+      () => { saveFailed = true },
+    )
     return next
   }
 
+  function scheduleSave() {
+    clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(() => void save(), 240)
+  }
+
   async function save() {
+    clearTimeout(saveTimer)
+    saveTimer = 0
     if (!canAutosave) {
+      saveFailed = true
       notify('Local autosave is unavailable. You can export this session from Settings.')
       return false
     }
     try {
       await persist(state)
       return true
-    } catch {
-      notify('Could not save this game locally.')
+    } catch (error) {
+      notify(error instanceof SaveConflictError
+        ? 'Another Engliven tab saved newer progress. Export this session or reload to use that save.'
+        : 'Could not save this game locally.')
       return false
     }
   }
 
   async function importSave(file: File) {
+    importing = true
     host.inert = true
     try {
       const imported = await saves.readFile(file)
+      clearTimeout(saveTimer)
+      saveTimer = 0
       await persist(imported)
       canAutosave = true
       state = imported
@@ -58,10 +77,30 @@ async function start() {
       scenes.show(state.scene)
       notify('Game save imported.')
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'Could not import the game save.')
+      notify(error instanceof SaveConflictError
+        ? 'Another Engliven tab changed the save. Reload before importing.'
+        : error instanceof Error ? error.message : 'Could not import the game save.')
     } finally {
+      importing = false
       host.inert = false
     }
+  }
+
+  async function prepareReload() {
+    if (importing) return false
+    host.inert = true
+    if (saveTimer) await save()
+    // Include any writes queued while an earlier transaction was finishing.
+    let pending: Promise<void>
+    do {
+      pending = writes
+      await pending
+    } while (pending !== writes)
+    if (saveFailed) {
+      host.inert = false
+      return false
+    }
+    return true
   }
 
   function enter(scene: SceneId) {
@@ -77,7 +116,7 @@ async function start() {
   }
 
   const scenes = new SceneManager(host, {
-    room: target => renderRoom(target, { home: state.home, save, useComputer: () => enter('desktop') }),
+    room: target => renderRoom(target, { home: state.home, save, scheduleSave, useComputer: () => enter('desktop') }),
     desktop: target => renderDesktop(target, {
       state, story, save, notify, exportSave: () => saves.export(state), importSave,
     }, () => enter('room'), () => {
@@ -101,7 +140,7 @@ async function start() {
     }, 'boot-button'))
   boot.append(plate)
   host.append(boot)
+  registerPwa(prepareReload)
 }
 
 void start()
-registerPwa()

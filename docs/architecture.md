@@ -42,7 +42,7 @@ Room definitions pair bundled WebP backgrounds with hotspot rectangles in percen
 
 Version 3 adds the current room, per-room viewing angles, visited rooms, and room-scoped object states. IndexedDB and JSON share a parser. Version 1 gains fresh house, mailbox, and chapter state. Version 2 gains fresh house state and migrates `@engliven.example` addresses in message headers, drafts, quoted text, and subjects. Contacts and the player's address are derived from the new suffix. Account usernames, salts, password verifiers, message IDs, reply links, folder state, and story events are preserved. Signing in accepts the previous full virtual address as a compatibility alias. Phase 3 validates new house state before admitting a version 3 save. The IndexedDB database version and store stay the same.
 
-The game core serializes complete snapshots into single IndexedDB transactions. A Mail action saves its account, message, and story changes together. Loading an invalid record disables autosave for that session to protect the stored record. Importing a valid file can replace it. Each deployment directory and origin has its own save slot.
+The game core serializes complete snapshots into single IndexedDB transactions. A transaction compares the stored snapshot with the last one that this tab read or committed. If another tab saved first, this tab retains its local state in memory and offers an export before any reload. The database name, key and save format are unchanged. A Mail action saves its account, message, and story changes together. Loading an invalid record disables autosave for that session to protect the stored record. Importing a valid file can replace it. Each deployment directory and origin has its own save slot.
 
 ## Virtual Mail
 
@@ -58,4 +58,24 @@ The desktop displays local notices and an unread Mail badge. The audio interface
 
 ## Offline and updates
 
-The production build hashes the static output and generates a service worker with a versioned precache. The worker caches the same deployment paths used by the live site and serves the cached shell for navigations within its scope. Updated workers prefetch their own assets before offering a reload. Activation removes older caches for that deployment scope. IndexedDB game saves remain independent of the resource cache.
+### Confirmed failure modes
+
+In a same-origin Chromium reproduction of Phase 3.1, accepting an update in one tab deleted the cache needed by a second tab. A request for the old script changed from HTTP 200 to 404 after the activation. Reloading offline after removing that site's resource cache produced `net::ERR_FAILED`. These are local reproductions. The development environment's network proxy rejected the HTTPS tunnel to the production domain, so the original incident and production CDN response headers remain unverified.
+
+### Installation and activation
+
+The worker build records a SHA-256 digest for every game file and produces a release-specific Cache Storage name. Installation fetches directly from the network, bypassing the browser HTTP cache, and verifies both the response bytes and expected content type before publishing a complete cache. An incomplete candidate is discarded. The current release continues to serve the game while the next worker waits. The UI checks again when the connection returns or the game comes back into view.
+
+**Update and reload** requests activation and reloads that tab once it has the new controller and its local save queue settles. A failed or conflicting write leaves the tab open. **Later** keeps the current tab running and leaves an **Update available** button. Other open tabs can choose when to reload. A newly activated worker links open pages to their existing cache and pins each new navigation to the cache that served its HTML. Immutable Vite assets can be served by exact path from retained caches. Scope-specific cleanup keeps the active release, one prior release, and releases still used by open pages. Stale client records are removed on activation. IndexedDB is independent of this lifecycle.
+
+### Requests and recovery
+
+An app navigation uses a single complete release. The worker checks for missing files and can restore them online if the deployed bytes match its build. If repair is unavailable, it can boot from a complete retained release. With neither usable cache nor matching network resources, it returns an English recovery page with HTTP 503 and a Retry link. Static asset failures return errors without substituting the HTML shell.
+
+`recover.html` is network-only. The repair button checks network connectivity, unregisters the worker for this installation path, and deletes only that scope's Engliven resource caches. Loading the game registers the deployment again. If the Phase 3.1 worker intercepts the repair URL, hard reload that URL first. Chromium's network-bypassing reload was exercised against a worker that intercepted every navigation. The repair page requires a connection. A first-ever offline visit still depends on normal browser behavior because no game worker is installed yet.
+
+### Cloudflare Pages and testing
+
+Cloudflare Pages serves `dist/` from `main`. The built `_headers` asks browsers to revalidate HTML, the worker, the manifest, and the recovery UI, and allows immutable caching for Vite's content-hashed assets. The precache verifies the canonical directory URL for the shell, including a trailing slash, so an extensionless HTML redirect is unnecessary. HTTP cache limits are distinct from the worker's scoped resource caches. An overriding Cloudflare cache rule or HTML/JS rewrite should be checked if the origin serves bytes that differ from the release manifest.
+
+`tests/pwa-deployment.spec.ts` builds multiple releases and serves them at the same origin. The browser context, worker registrations, resource caches, and saves stay in place when the test server deploys a new build. The existing Phase 1–3 suites exercise standalone installation, offline game features, and legacy save migration.

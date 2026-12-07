@@ -1,7 +1,11 @@
 import { initialState, parseSave, type GameState } from './state'
 
+export class SaveConflictError extends Error {}
+
 export class SaveSystem {
   private database?: Promise<IDBDatabase>
+  private snapshot?: string
+  private readonly key = location.pathname.replace(/index\.html$/, '')
 
   private open() {
     this.database ??= new Promise((resolve, reject) => {
@@ -17,9 +21,10 @@ export class SaveSystem {
   async load(): Promise<GameState> {
     const database = await this.open()
     return new Promise((resolve, reject) => {
-      const request = database.transaction('game').objectStore('game').get(location.pathname.replace(/index\.html$/, ''))
+      const request = database.transaction('game').objectStore('game').get(this.key)
       request.onsuccess = () => {
         try {
+          this.snapshot = JSON.stringify(request.result)
           resolve(request.result === undefined ? initialState() : parseSave(request.result))
         } catch (error) {
           reject(error)
@@ -33,9 +38,23 @@ export class SaveSystem {
     const database = await this.open()
     return new Promise((resolve, reject) => {
       const transaction = database.transaction('game', 'readwrite')
-      transaction.oncomplete = () => resolve()
-      transaction.onabort = () => reject(transaction.error)
-      transaction.objectStore('game').put(snapshot, location.pathname.replace(/index\.html$/, ''))
+      const store = transaction.objectStore('game')
+      const read = store.get(this.key)
+      let conflict = false
+      const next = JSON.stringify(snapshot)
+      transaction.oncomplete = () => {
+        this.snapshot = next
+        resolve()
+      }
+      transaction.onabort = () => reject(conflict ? new SaveConflictError() : transaction.error)
+      read.onsuccess = () => {
+        if (JSON.stringify(read.result) !== this.snapshot) {
+          conflict = true
+          transaction.abort()
+          return
+        }
+        store.put(snapshot, this.key)
+      }
     })
   }
 
