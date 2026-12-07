@@ -75,39 +75,41 @@ export function renderRoom(host: HTMLElement, { home, save, useComputer }: RoomC
     effects.setAttribute('aria-hidden', 'true')
     const hotspots = element('div', 'home-hotspots')
     for (const object of scene.hotspots) {
-      if (object.prop) {
-        const prop = element('span', 'home-prop prop-' + object.prop)
-        place(prop, object.bounds)
-        effects.append(prop)
-      }
       const key = current + ':' + object.id
       const active = () => home.objects[key] ?? object.control?.initial ?? false
-      const effect = object.control && element('span', 'home-effect effect-' + object.control.effect)
-      if (effect) {
-        place(effect, object.effectBounds ?? object.bounds)
-        if (object.control?.effect === 'shelves' || object.control?.effect === 'door') {
-          const face = element('span', 'object-face')
-          const [x, y, w, h] = object.bounds
-          face.style.backgroundSize = 10000 / w + '% ' + 10000 / h + '%'
-          face.style.backgroundPosition = 100 * x / (100 - w) + '% ' + 100 * y / (100 - h) + '%'
-          effect.append(face)
+      const visual = object.control?.visual
+      let layer: HTMLElement | undefined
+      if (visual) {
+        if ('image' in visual) {
+          const art = element('img', 'home-effect')
+          art.src = visual.image
+          art.alt = ''
+          art.draggable = false
+          art.dataset.stateArt = object.id
+          layer = art
+        } else {
+          layer = element('span', 'home-effect effect-' + visual.effect)
         }
-        effects.append(effect)
+        layer.dataset.objectEffect = object.id
+        place(layer, visual.bounds)
+        effects.append(layer)
       }
       const update = () => {
-        if (effect) effect.dataset.active = String(active())
+        if (!layer || !visual) return
+        layer.dataset.active = String(active())
+        layer.hidden = active() !== visual.when
       }
       update()
       function inspect(origin: HTMLButtonElement) {
         selected = origin
         panel.hidden = false
-        feedback.textContent = describe(object, active())
+        feedback.textContent = describe(object, active(), home)
         controls.replaceChildren()
         if (object.control) {
           const change = button(actionLabel(object, active()), () => {
             home.objects[key] = !active()
             update()
-            feedback.textContent = describe(object, active())
+            feedback.textContent = describe(object, active(), home)
             change.textContent = actionLabel(object, active())
             void save()
           }, 'home-action')

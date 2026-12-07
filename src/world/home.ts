@@ -17,16 +17,16 @@ export interface Hotspot {
   id: string
   name: string
   bounds: Bounds
-  inspect: string
+  inspect: string | ((home: HomeState) => string)
   plural?: boolean
-  effectBounds?: Bounds
-  prop?: 'mouse' | 'spoon' | 'fork' | 'knife'
   destination?: RoomId
   use?: 'computer'
   control?: {
     type: 'open' | 'power'
-    effect: 'door' | 'shelves' | 'curtains' | 'light' | 'screen' | 'water'
     initial?: boolean
+    visual:
+      | { image: string; bounds: Bounds; when: boolean }
+      | { effect: 'light' | 'screen' | 'water'; bounds: Bounds; when: boolean }
   }
 }
 
@@ -37,9 +37,9 @@ export function initialHome(): HomeState {
 export const isRoom = (value: unknown): value is RoomId =>
   typeof value === 'string' && Object.hasOwn(roomNames, value)
 
-export function describe(object: Hotspot, active: boolean) {
+export function describe(object: Hotspot, active: boolean, home: HomeState) {
   const states = object.control?.type === 'open' ? ['closed', 'open'] : ['off', 'on']
-  return object.control ? 'The ' + object.name.toLowerCase() + (object.plural ? ' are ' : ' is ') + states[Number(active)] + '.' : object.inspect
+  return object.control ? 'The ' + object.name.toLowerCase() + (object.plural ? ' are ' : ' is ') + states[Number(active)] + '.' : typeof object.inspect === 'function' ? object.inspect(home) : object.inspect
 }
 
 export function actionLabel(object: Hotspot, active: boolean) {
