@@ -1,8 +1,11 @@
+import { renderMail } from '../mail/app'
+import type { StoryEngine } from '../core/story'
 import type { GameState } from '../core/state'
 import { button, element } from '../ui'
 
 export interface AppContext {
   state: GameState
+  story: StoryEngine
   save: () => Promise<boolean>
   applySettings: () => void
   notify: (message: string) => void
@@ -170,8 +173,9 @@ export const applications: Application[] = [
   { id: 'files', name: 'Files', icon: 'folder', render: files },
   { id: 'notes', name: 'Notes', icon: 'note', render: notes },
   { id: 'settings', name: 'Settings', icon: 'settings', render: settings },
+  { id: 'mail', name: 'Mail', icon: 'mail', render: renderMail },
   ...[
-    ['Mail', 'mail'], ['Chat', 'chat'], ['Browser', 'browser'], ['Photos', 'photos'],
+    ['Chat', 'chat'], ['Browser', 'browser'], ['Photos', 'photos'],
     ['Calendar', 'calendar'], ['Dictionary', 'dictionary'], ['Music', 'music'], ['Terminal', 'terminal'],
   ].map(([name, icon]) => ({ id: name.toLowerCase(), name, icon })),
 ]

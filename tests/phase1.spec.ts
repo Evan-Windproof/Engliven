@@ -92,7 +92,7 @@ test('notes, settings, reload, and versioned save round trip', async ({ page }) 
   const download = await downloadPromise
   const original = JSON.parse(await readFile((await download.path())!, 'utf8'))
   expect(original).toMatchObject({
-    scene: 'desktop', version: 1, settings: { wallpaper: 'forest', appearance: 'dark', sound: true },
+    scene: 'desktop', version: 2, settings: { wallpaper: 'forest', appearance: 'dark', sound: true },
     notes: [{ title: 'Groceries', body: 'Apples and bread' }],
   })
 

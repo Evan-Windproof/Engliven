@@ -72,13 +72,41 @@ export function renderDesktop(host: HTMLElement, context: DesktopContext, exit: 
   }
 
   const windows = new WindowManager(area, tasks)
-  const apps = new ApplicationManager(windows, { ...context, applySettings }, play)
+  const badge = element('span', 'mail-badge')
+  badge.setAttribute('aria-hidden', 'true')
+  const welcome = element('aside', 'computer-welcome')
+  welcome.setAttribute('aria-label', 'Welcome to your new computer')
+  const mail = applications.find(app => app.id === 'mail')!
+  function refreshMail() {
+    const state = context.state.mail
+    const unread = state.signedIn ? state.messages.filter(message => message.folder === 'Inbox' && !message.read).length : 0
+    badge.textContent = String(unread)
+    badge.hidden = unread === 0
+    badge.parentElement?.setAttribute('aria-label', unread ? 'Mail, ' + unread + ' unread' : 'Mail')
+    welcome.hidden = state.onboardingSeen
+  }
+  const apps = new ApplicationManager(windows, {
+    ...context, applySettings, save: () => { refreshMail(); return context.save() },
+  }, play)
+  function dismissWelcome() {
+    context.state.mail.onboardingSeen = true
+    refreshMail()
+    void context.save()
+  }
+  const welcomeActions = element('div', 'mail-actions')
+  welcomeActions.append(button('Set up Mail', () => {
+    dismissWelcome()
+    apps.launch(mail)
+  }, 'standard'), button('Later', dismissWelcome, 'standard'))
+  welcome.append(element('h2', '', 'Welcome to your new computer.'),
+    element('p', '', 'Create a virtual email account to get started.'), welcomeActions)
   const shortcuts = element('div', 'launcher-items')
   launcher.append(element('h2', '', 'Applications'), shortcuts)
   for (const app of applications) {
     if (app.render) {
       const shortcut = button('', () => apps.launch(app), 'desktop-icon')
       shortcut.append(icon(app.icon), element('span', '', app.name))
+      if (app.id === 'mail') shortcut.append(badge)
       icons.append(shortcut)
     }
     const entry = button('', () => {
@@ -107,11 +135,12 @@ export function renderDesktop(host: HTMLElement, context: DesktopContext, exit: 
   desktop.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !launcher.hidden) toggleLauncher(false, true)
   })
-  area.append(icons)
+  area.append(icons, welcome)
   taskbar.append(menu, tasks, tray)
   desktop.append(area, launcher, taskbar)
   host.append(desktop)
   applySettings()
+  refreshMail()
   return () => {
     clearInterval(timer)
     windows.destroy()

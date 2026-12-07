@@ -4,11 +4,19 @@
 
 Engliven is an open-source, first-person English-language life simulator for the web. You use English to do ordinary things, such as exploring a room, using a computer, reading files, and writing notes. The game runs locally, without accounts, ads, or telemetry.
 
-## Phase 1
+## Phase 2 — A New Beginning
 
-Enter the study and use the computer to open its virtual desktop. Open several windows, browse the included files, write notes, and personalize the desktop. Use **Return to room** to step away from the computer.
+Enter the study and use the computer. The desktop offers to set up Mail the first time you use it. You can choose **Later** and open Mail from the desktop whenever you like.
 
-The study is a first-person concept scene with pointer-controlled looking. Files, Notes, and Settings work locally. The other applications appear in the launcher with an **Unavailable** label. The town, NPCs, story content, and virtual mail accounts are planned for later phases.
+Create a fictional account to receive Alex's welcome email. Mail supports Inbox, Sent, Drafts, and Trash, with composing, replies, forwarding, draft editing, deletion, restoration, and read status. You can write to Alex at `alex@engliven.example` or send a message to your own in-game address. The current chapter delivers the welcome email once. Alex can receive your reply, and the game records it without requiring specific wording.
+
+Files, Notes, and Settings remain available. The study is a first-person concept scene with pointer-controlled looking. The town, NPC visits, and the other launcher applications are planned for later phases.
+
+### Virtual account and save data
+
+Mail is entirely inside the game. Use a fictional display name and password. One virtual Mail account belongs to each save. Its local password verifier uses Web Crypto with a random salt and PBKDF2-SHA-256. The saved session and verifier are included in JSON exports, so keep those files private. The virtual account does not secure the game save against someone with access to the device or export.
+
+Phase 2 reads Phase 1 IndexedDB records and JSON exports. Existing scenes, settings, files, and notes are preserved. The game writes version 2 snapshots that include the virtual account, session, mailbox, onboarding, and story events. Phase 1 cannot load version 2 exports.
 
 ## Develop and build
 

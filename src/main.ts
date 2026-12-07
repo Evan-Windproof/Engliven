@@ -1,5 +1,6 @@
 import './style.css'
-import { DesktopAudio, type StoryEngine } from './core/events'
+import { DesktopAudio } from './core/events'
+import { StoryEngine } from './core/story'
 import { SaveSystem } from './core/save'
 import { SceneManager } from './core/scene'
 import { initialState, type GameState, type SceneId } from './core/state'
@@ -8,12 +9,13 @@ import { renderRoom } from './world/room'
 import { registerPwa } from './pwa'
 import { button, element } from './ui'
 
-async function start(story?: StoryEngine) {
+async function start() {
   const host = document.querySelector<HTMLElement>('#game')!
   const status = document.querySelector<HTMLElement>('#status')!
   const saves = new SaveSystem()
   const audio = new DesktopAudio()
   let state: GameState
+  let story: StoryEngine
   let timer = 0
   let canAutosave = true
 
@@ -52,8 +54,8 @@ async function start(story?: StoryEngine) {
       await persist(imported)
       canAutosave = true
       state = imported
+      story = new StoryEngine(state.story, state.mail)
       scenes.show(state.scene)
-      story?.handle({ type: 'scene-entered', scene: state.scene })
       notify('Game save imported.')
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Could not import the game save.')
@@ -64,17 +66,20 @@ async function start(story?: StoryEngine) {
 
   function enter(scene: SceneId) {
     if (state.settings.sound) audio.play('computer')
+    const previous = state.scene
+    if (scene === 'desktop') story.handle('computer-opened')
+    else if (previous === 'desktop') story.handle('computer-exited')
     state.scene = scene
     scenes.show(scene)
     void save()
-    story?.handle({ type: 'scene-entered', scene })
+
     host.querySelector('button')?.focus({ preventScroll: true })
   }
 
   const scenes = new SceneManager(host, {
     room: target => renderRoom(target, () => enter('desktop')),
     desktop: target => renderDesktop(target, {
-      state, save, notify, exportSave: () => saves.export(state), importSave,
+      state, story, save, notify, exportSave: () => saves.export(state), importSave,
     }, () => enter('room'), () => {
       if (state.settings.sound) audio.play('window')
     }),
@@ -86,10 +91,14 @@ async function start(story?: StoryEngine) {
     state = initialState()
     notify('Could not load the local save.')
   }
+  story = new StoryEngine(state.story, state.mail)
   const boot = element('section', 'boot')
   const plate = element('div', 'boot-content')
   plate.append(element('h1', '', 'Engliven'), element('p', '', 'Live in English.'),
-    button(state.scene === 'desktop' ? 'Continue' : 'Enter room', () => enter(state.scene), 'boot-button'))
+    button(state.scene === 'desktop' ? 'Continue' : 'Enter room', () => {
+      story.handle('game-started')
+      enter(state.scene)
+    }, 'boot-button'))
   boot.append(plate)
   host.append(boot)
 }

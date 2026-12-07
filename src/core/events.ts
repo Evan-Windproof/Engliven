@@ -1,9 +1,3 @@
-export type StoryEvent = { type: 'scene-entered'; scene: 'room' | 'desktop' }
-
-export interface StoryEngine {
-  handle(event: StoryEvent): void
-}
-
 export interface AudioSystem {
   play(cue: 'computer' | 'window'): void
 }

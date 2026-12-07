@@ -1,3 +1,6 @@
+import { address, alex, folders, initialMail, usernamePattern, type MailState, type Account } from '../mail/model'
+import { events, initialStory, type StoryState } from './story'
+
 export type SceneId = 'room' | 'desktop'
 export type Wallpaper = 'lake' | 'forest' | 'slate'
 export type Appearance = 'light' | 'dark'
@@ -14,16 +17,18 @@ export interface Note {
 }
 
 export interface GameState {
-  version: 1
+  version: 2
   scene: SceneId
   settings: { wallpaper: Wallpaper; appearance: Appearance; sound: boolean }
   files: Record<string, VirtualFile[]>
   notes: Note[]
+  mail: MailState
+  story: StoryState
 }
 
 export function initialState(): GameState {
   return {
-    version: 1,
+    version: 2,
     scene: 'room',
     settings: { wallpaper: 'lake', appearance: 'light', sound: false },
     files: {
@@ -34,6 +39,8 @@ export function initialState(): GameState {
       Downloads: [{ name: 'Reading list.txt', content: 'A field guide to local trees\nA collection of short stories\nAn atlas of the coast' }],
     },
     notes: [],
+    mail: initialMail(),
+    story: initialStory(),
   }
 }
 
@@ -50,7 +57,7 @@ function validNote(value: unknown): value is Note {
 }
 
 export function parseSave(value: unknown): GameState {
-  if (!record(value) || value.version !== 1) throw new Error('Unsupported save version.')
+  if (!record(value) || (value.version !== 1 && value.version !== 2)) throw new Error('Unsupported save version.')
   const { scene, settings, files, notes } = value
   if ((scene !== 'room' && scene !== 'desktop') ||
       !record(settings) ||
@@ -63,9 +70,73 @@ export function parseSave(value: unknown): GameState {
     throw new Error('This file is not a valid Engliven save.')
   }
   return {
-    version: 1, scene,
+    version: 2, scene,
     settings: { wallpaper: settings.wallpaper, appearance: settings.appearance, sound: settings.sound },
     files: files as GameState["files"],
     notes,
+    mail: value.version === 1 ? initialMail() : parseMail(value.mail),
+    story: value.version === 1 ? initialStory() : parseStory(value.story),
+  }
+}
+
+
+function validDate(value: unknown) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+function parseMail(value: unknown): MailState {
+  const invalid = () => new Error('This save contains invalid Mail data.')
+  if (!record(value) || typeof value.onboardingSeen !== 'boolean' ||
+      typeof value.signedIn !== 'boolean' || !Array.isArray(value.messages)) throw invalid()
+
+  const rawAccount = value.account
+  let account: Account | null = null
+  if (rawAccount === null) {
+    if (value.signedIn || value.messages.length) throw invalid()
+  } else {
+    if (!record(rawAccount)) throw invalid()
+    const { username, displayName, salt, verifier } = rawAccount
+    if (typeof username !== 'string' || !usernamePattern.test(username) || username === 'alex' ||
+        typeof displayName !== 'string' || !displayName.trim() || displayName.length > 60 ||
+        typeof salt !== 'string' || !/^[0-9a-f]{32}$/.test(salt) ||
+        typeof verifier !== 'string' || !/^[0-9a-f]{64}$/.test(verifier)) throw invalid()
+    account = { displayName, username, salt, verifier }
+  }
+
+  const ownAddress = account ? address(account.username) : null
+  const ids = new Set<string>()
+  for (const message of value.messages) {
+    if (!record(message) || typeof message.id !== 'string' || !message.id || ids.has(message.id) ||
+        typeof message.from !== 'string' || ![alex, ownAddress].includes(message.from) ||
+        typeof message.to !== 'string' || typeof message.subject !== 'string' || typeof message.body !== 'string' ||
+        !validDate(message.date) || typeof message.read !== 'boolean' ||
+        !folders.some(folder => folder === message.folder) ||
+        (message.folder === 'Trash'
+          ? !folders.some(folder => folder !== 'Trash' && folder === message.originalFolder)
+          : message.originalFolder !== undefined) ||
+        (message.replyTo !== undefined && typeof message.replyTo !== 'string')) throw invalid()
+    ids.add(message.id)
+  }
+  return {
+    account,
+    signedIn: value.signedIn, onboardingSeen: value.onboardingSeen,
+    messages: value.messages.map(message => ({
+      id: message.id, from: message.from, to: message.to, subject: message.subject,
+      body: message.body, date: message.date, read: message.read, folder: message.folder,
+      ...(message.originalFolder ? { originalFolder: message.originalFolder } : {}),
+      ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+    })),
+  }
+}
+
+function parseStory(value: unknown): StoryState {
+  if (!record(value) || value.chapter !== 'a-new-beginning' || !Array.isArray(value.events) ||
+      !value.events.every(event => record(event) && events.some(type => type === event.type) &&
+        validDate(event.date) && (event.messageId === undefined || typeof event.messageId === 'string'))) {
+    throw new Error('This save contains invalid story data.')
+  }
+  return {
+    chapter: value.chapter,
+    events: value.events.map(({ type, date, messageId }) => ({ type, date, ...(messageId ? { messageId } : {}) })),
   }
 }
